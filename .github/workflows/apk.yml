@@ -16,15 +16,22 @@ jobs:
         run: |
           export HOME=/root
           mkdir -p build/android
+          rm -f /root/debug.keystore
           keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
             -keystore /root/debug.keystore -storepass android \
-            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12 || true
+            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
           godot --headless --import || true
-          SETTINGS=$(ls /root/.config/godot/editor_settings-4*.tres | head -1)
-          sed -i '/debug_keystore/d' "$SETTINGS"
-          printf 'export/android/debug_keystore = "/root/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' >> "$SETTINGS"
-          godot --headless --export-debug "Android" build/android/TurkiyeServisSimulator.apk
+          echo "== ayar dosyalari =="; ls -la /root/.config/godot/ || true
+          echo "== sablonlar =="; ls -la /root/.local/share/godot/export_templates/* | head -20 || true
+          echo "== SDK =="; echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"; ls "$ANDROID_HOME" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" 2>&1 | head -20
+          JH=$(dirname $(dirname $(readlink -f $(which javac))))
+          for SETTINGS in /root/.config/godot/editor_settings-4*.tres; do
+            sed -i '/debug_keystore/d;/android_sdk_path/d;/java_sdk_path/d' "$SETTINGS"
+            printf 'export/android/debug_keystore = "/root/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "${ANDROID_HOME:-/usr/lib/android-sdk}" "$JH" >> "$SETTINGS"
+          done
+          godot --headless --verbose --export-debug "Android" build/android/TurkiyeServisSimulator.apk 2>&1 | tail -60
           ls -la build/android
+          test -f build/android/TurkiyeServisSimulator.apk
       - uses: actions/upload-artifact@v4
         with:
           name: TurkiyeServisSimulator-apk
