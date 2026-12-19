@@ -1,0 +1,31 @@
+name: APK Olustur
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - name: APK derle
+        run: |
+          export HOME=/root
+          mkdir -p build/android
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
+            -keystore /root/debug.keystore -storepass android \
+            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12 || true
+          godot --headless --import || true
+          SETTINGS=$(ls /root/.config/godot/editor_settings-4*.tres | head -1)
+          sed -i '/debug_keystore/d' "$SETTINGS"
+          printf 'export/android/debug_keystore = "/root/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' >> "$SETTINGS"
+          godot --headless --export-debug "Android" build/android/TurkiyeServisSimulator.apk
+          ls -la build/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TurkiyeServisSimulator-apk
+          path: build/android/*.apk
